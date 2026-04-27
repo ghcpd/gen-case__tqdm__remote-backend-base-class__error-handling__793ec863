@@ -238,6 +238,9 @@ Options:
             raise TqdmKeyError("Can only have one of --bytes --update --update_to")
     except Exception:
         fp.write("\nError:\n" + help_short)
+        stdin, stdout_write = sys.stdin, sys.stdout.write
+        for i in stdin:
+            stdout_write(i)
         raise
     else:
         buf_size = tqdm_args.pop('buf_size', 256)

@@ -1,0 +1,61 @@
+You are an expert software engineer working in a repository to fix a reported issue.
+
+Your task is to read the issue description, inspect the relevant source code, and implement the smallest correct patch.
+
+## Repository
+- Repo: tqdm/tqdm
+- Local repo: /tmp/bugbash_gen-case__tqdm__remote-backend-base-class__error-handling__793ec863_claude-sonnet-4.6_3dryt7wa/repo  (read & edit files here)
+- Docker container: bugbash-5da8e2d3  (test here, repo mounted at /repo)
+
+## Problem Statement
+## Progress bar CLI breaks piped data on invalid arguments after v4.67.3 upgrade
+
+Hi all,
+
+After upgrading tqdm from 4.67.3 to the latest version, I noticed a pretty annoying regression in my data processing pipeline.
+
+I have a shell script that pipes data through `tqdm` on the command line to show progress while processing text files. The thing is, sometimes a misconfigured job passes a wrong flag to tqdm and we rely on the data still making it through to the next stage of the pipeline even if tqdm itself complains. This used to work fine — tqdm would print an error but the data would still flow through from input to output.
+
+Now after upgrading, when tqdm encounters a bad flag, the data just vanishes. The output is completely empty. Our downstream scripts that depend on reading from the pipe get nothing at all, which causes the whole pipeline to fail silently (well, tqdm does print some error message, but the actual data is gone).
+
+I first noticed this because our CI started failing on a docs generation step that pipes some line-separated content through tqdm. The data was going in but nothing was coming out the other end when there was any kind of argument error.
+
+I initially thought it might be something with our Python version (we recently updated to 3.11) or maybe some encoding change in how stdin is handled, since we've seen weird issues with byte handling in the past. I also wondered if maybe a new dependency version was causing some buffering change. But I rolled back to 4.67.3 and everything works again, so it's definitely something in tqdm itself.
+
+Basically the expected behavior is: if there's a problem with the arguments, tqdm should still pass through the input data to the output so the pipe doesn't break. It used to do exactly this, but now it just swallows the data and the output is empty.
+
+This is quite critical for us since we use tqdm in several automated pipelines where error tolerance is important. Even a temporary glitch shouldn't cause data loss in the pipe.
+
+Environment:
+- Python 3.11.2
+- Ubuntu 22.04
+- tqdm latest (upgraded from 4.67.3)
+- Running inside Docker containers
+- Bash pipelines with `set -o pipefail`
+
+## Setup (if needed)
+```bash
+docker exec bugbash-5da8e2d3 bash -c "cd /repo && pip install -e ."
+```
+
+## Testing
+Files are bind-mounted — edits in /tmp/bugbash_gen-case__tqdm__remote-backend-base-class__error-handling__793ec863_claude-sonnet-4.6_3dryt7wa/repo are immediately visible
+in the container. No sync step is needed.
+```bash
+docker exec bugbash-5da8e2d3 bash -c "cd /repo && python3 -m pytest tests/tests_main.py::test_exceptions -xvs"
+```
+
+## Workflow
+1. **Explore**: Read and explore the source code at /tmp/bugbash_gen-case__tqdm__remote-backend-base-class__error-handling__793ec863_claude-sonnet-4.6_3dryt7wa/repo.
+   Do NOT read test files (anything under `tests/`, `test/`, or files starting with `test_`). Locate the bug from the issue description and source code logic, not from test expectations.
+2. **Root Cause**: Analyze the problem statement to identify the root cause.
+3. **Fix the Bug**: Edit the necessary files in /tmp/bugbash_gen-case__tqdm__remote-backend-base-class__error-handling__793ec863_claude-sonnet-4.6_3dryt7wa/repo.
+4. **Validate**: Run tests to confirm your fix works and nothing else breaks:
+   docker exec bugbash-5da8e2d3 bash -c "cd /repo && python3 -m pytest tests/tests_main.py::test_exceptions -xvs"
+5. **Iterate** until all tests pass.
+6. **Final Patch**: Run `cd /tmp/bugbash_gen-case__tqdm__remote-backend-base-class__error-handling__793ec863_claude-sonnet-4.6_3dryt7wa/repo && git diff` to output the final patch.
+
+IMPORTANT:
+- Only modify files necessary to fix the bug.
+- Do NOT refactor or change unrelated code.
+- Ensure ALL existing tests still pass.
