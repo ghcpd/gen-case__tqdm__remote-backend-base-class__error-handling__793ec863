@@ -221,6 +221,8 @@ Options:
     log.debug(opts)
     opts.pop('log', True)
 
+    stdin = getattr(sys.stdin, 'buffer', sys.stdin)
+    stdout = getattr(sys.stdout, 'buffer', sys.stdout)
     tqdm_args = {'file': fp}
     try:
         for (o, v) in opts.items():
@@ -238,6 +240,29 @@ Options:
             raise TqdmKeyError("Can only have one of --bytes --update --update_to")
     except Exception:
         fp.write("\nError:\n" + help_short)
+        stdout_encoding = getattr(sys.stdout, 'encoding', None) or 'utf-8'
+
+        def stdout_write(chunk):
+            if isinstance(chunk, str):
+                if hasattr(stdout, 'encoding'):
+                    stdout.write(chunk)
+                else:
+                    stdout.write(chunk.encode(stdout_encoding))
+            elif hasattr(stdout, 'encoding'):
+                stdout.write(chunk.decode(stdout_encoding, errors='surrogateescape'))
+            else:
+                stdout.write(chunk)
+
+        if hasattr(stdin, 'read'):
+            while True:
+                chunk = stdin.read(256)
+                if not chunk:
+                    break
+                stdout_write(chunk)
+        else:
+            for chunk in stdin:
+                stdout_write(chunk)
+        getattr(stdout, 'flush', lambda: None)()
         raise
     else:
         buf_size = tqdm_args.pop('buf_size', 256)
@@ -251,9 +276,7 @@ Options:
                 def write(_):
                     pass
         else:
-            stdout = sys.stdout
-            stdout = getattr(stdout, 'buffer', stdout)
-        stdin = getattr(sys.stdin, 'buffer', sys.stdin)
+            stdout = getattr(sys.stdout, 'buffer', sys.stdout)
         if manpath or comppath:
             try:  # py<3.9
                 import importlib_resources as resources
